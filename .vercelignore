@@ -1,0 +1,22 @@
+# Keep Vercel deployment as a lightweight proxy to the Render Flask backend.
+# Render ignores .vercelignore completely and deploys the full Python Flask app.
+api/
+app.py
+config.py
+database.py
+models/
+routes/
+services/
+ml/
+sql/
+tests/
+templates/
+uploads/
+instance/
+seed_*.py
+requirements*.txt
+render.yaml
+Procfile
+runtime.txt
+README.md
+.env*

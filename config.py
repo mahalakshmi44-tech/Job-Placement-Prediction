@@ -51,6 +51,8 @@ class Config:
     # Security & session settings
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600
+    # Allow cryptographic CSRF tokens across reverse-proxy domains (e.g., Vercel -> Render)
+    WTF_CSRF_SSL_STRICT = False
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() in (
