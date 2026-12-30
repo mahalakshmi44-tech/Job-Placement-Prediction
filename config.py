@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 IS_VERCEL = bool(os.getenv("VERCEL", "").strip())
+IS_RENDER = bool(os.getenv("RENDER", "").strip())
 
 
 def _build_database_uri() -> str:
@@ -18,7 +19,7 @@ def _build_database_uri() -> str:
         "true",
         "yes",
     )
-    if use_sqlite or (IS_VERCEL and not os.getenv("DB_HOST", "").strip()):
+    if use_sqlite or ((IS_VERCEL or IS_RENDER) and not os.getenv("DB_HOST", "").strip()):
         default_sqlite = "/tmp/job_placement.db" if IS_VERCEL else "instance/job_placement.db"
         sqlite_rel = os.getenv("SQLITE_PATH", default_sqlite).strip()
         if IS_VERCEL and not sqlite_rel.startswith("/tmp"):
