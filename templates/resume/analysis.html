@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Resume Analysis — PlaceAI{% endblock %}
+{% block page_title %}Resume Analysis{% endblock %}
+
+{% block content %}
+{% if not resume %}
+  <div class="card-clean p-5 text-center">
+    <i class="bi bi-file-earmark-text display-4 text-muted mb-3"></i>
+    <h2 class="h5 fw-bold">No Resume Analyzed Yet</h2>
+    <p class="text-secondary small mb-4">Upload a PDF resume to automatically extract skills, education, projects, and internship details.</p>
+    <a href="{{ url_for('resume.upload') }}" class="btn btn-brand">Upload PDF Resume</a>
+  </div>
+{% else %}
+  <div class="card-clean p-4 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+      <div>
+        <div class="small text-muted">Analyzed File</div>
+        <h2 class="h5 fw-bold mb-1">{{ resume.original_filename }}</h2>
+        <div class="small text-secondary">
+          {{ resume.page_count }} page(s) · {{ (resume.file_size_bytes / 1024)|round(1) }} KB · Uploaded {{ resume.uploaded_at.strftime('%Y-%m-%d %H:%M') }}
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('skills.confirm') }}" class="btn btn-brand"><i class="bi bi-check2-square me-1"></i>Review &amp; Confirm Skills</a>
+        <a href="{{ url_for('resume.upload') }}" class="btn btn-outline-brand">Upload Another</a>
+      </div>
+    </div>
+
+    {% if resume.extraction_status == 'processed' %}
+      <div class="alert alert-success border-0 mt-3 mb-0 small"><i class="bi bi-check-circle-fill me-1"></i>{{ resume.extraction_message }} Please review extracted skills carefully before starting assessments.</div>
+    {% elif resume.extraction_status == 'needs_ocr' %}
+      <div class="alert alert-warning border-0 mt-3 mb-0 small"><i class="bi bi-exclamation-triangle-fill me-1"></i><strong>OCR Needed:</strong> {{ resume.extraction_message }}</div>
+    {% else %}
+      <div class="alert alert-danger border-0 mt-3 mb-0 small"><i class="bi bi-x-circle-fill me-1"></i>{{ resume.extraction_message }}</div>
+    {% endif %}
+  </div>
+
+  {% if resume.extraction_status == 'processed' %}
+    <div class="row g-4 mb-4">
+      <div class="col-lg-7">
+        <div class="card-clean p-4 h-100">
+          <h3 class="h6 fw-bold mb-3">Extracted Technical Skills by Category</h3>
+          {% set cats = analysis.get('categorized_skills', {}) %}
+          {% set found_any = namespace(val=false) %}
+          {% for cat_name, items in cats.items() %}
+            {% if items %}
+              {% set found_any.val = true %}
+              <div class="mb-3">
+                <div class="small fw-semibold text-muted mb-2">{{ cat_name }}</div>
+                <div class="d-flex flex-wrap gap-2">
+                  {% for s in items %}
+                    <span class="skill-chip {{ 'has-bank' if s.has_question_bank else 'no-bank' }}">
+                      {{ s.name }}
+                      {% if s.has_question_bank %}
+                        <i class="bi bi-patch-check-fill" title="Question bank ready"></i>
+                      {% endif %}
+                    </span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+          {% if not found_any.val %}
+            <p class="small text-muted mb-0">No dictionary skills matched automatically. Please add your skills manually on the <a href="{{ url_for('skills.select') }}">Skill Selection</a> page.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card-clean p-4 mb-3">
+          <h3 class="h6 fw-bold mb-2">Education Hints</h3>
+          {% if analysis.get('education') %}
+            <ul class="small text-secondary mb-0 ps-3">
+              {% for line in analysis.get('education') %}<li class="mb-1">{{ line }}</li>{% endfor %}
+            </ul>
+          {% else %}
+            <p class="small text-muted mb-0">No clear education lines detected. Enter them in your Candidate Profile.</p>
+          {% endif %}
+        </div>
+
+        <div class="card-clean p-4 mb-3">
+          <h3 class="h6 fw-bold mb-2">Projects Section Hints</h3>
+          {% if analysis.get('projects') %}
+            <ul class="small text-secondary mb-0 ps-3">
+              {% for line in analysis.get('projects') %}<li class="mb-1">{{ line }}</li>{% endfor %}
+            </ul>
+          {% else %}
+            <p class="small text-muted mb-0">No project section heading detected.</p>
+          {% endif %}
+        </div>
+
+        <div class="card-clean p-4">
+          <h3 class="h6 fw-bold mb-2">Internship / Experience Hints</h3>
+          {% if analysis.get('internships') %}
+            <ul class="small text-secondary mb-0 ps-3">
+              {% for line in analysis.get('internships') %}<li class="mb-1">{{ line }}</li>{% endfor %}
+            </ul>
+          {% else %}
+            <p class="small text-muted mb-0">No internship/experience heading detected.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card-clean p-4">
+      <h3 class="h6 fw-bold mb-2">Raw Extracted Text Preview</h3>
+      <pre class="bg-light p-3 rounded-3 small mb-0" style="max-height:260px;overflow:auto;white-space:pre-wrap;">{{ (resume.extracted_text or '')[:3000] }}</pre>
+    </div>
+  {% else %}
+    <div class="card-clean p-4 text-center">
+      <p class="small text-secondary mb-3">You can skip automatic extraction and add your technical skills directly.</p>
+      <a href="{{ url_for('skills.select') }}" class="btn btn-brand">Add Skills Manually</a>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

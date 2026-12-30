@@ -1,0 +1,25 @@
+{% set public_layout = not current_user.is_authenticated %}
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — PlaceAI{% endblock %}
+
+{% macro error_card() %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6 text-center">
+      <div class="card-clean p-5">
+        <div class="display-4 fw-bold text-primary mb-2">{{ code }}</div>
+        <h2 class="h4 fw-bold mb-2">Something went wrong</h2>
+        <p class="text-secondary mb-4">{{ message }}</p>
+        {% if current_user.is_authenticated %}
+          <a href="{{ url_for('main.dashboard') }}" class="btn btn-brand">Back to Dashboard</a>
+        {% else %}
+          <a href="{{ url_for('main.landing') }}" class="btn btn-brand">Return Home</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}{{ error_card() }}{% endblock %}
+{% block public_content %}{{ error_card() }}{% endblock %}

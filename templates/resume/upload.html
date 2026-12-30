@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Upload Resume — PlaceAI{% endblock %}
+{% block page_title %}Upload PDF Resume{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card-clean p-4">
+      <h2 class="h5 fw-bold mb-1">Upload Your Resume (PDF Only)</h2>
+      <p class="text-secondary small mb-4">
+        Maximum file size: <strong>5 MB</strong>. We validate both the extension and PDF content header,
+        extract text using PyMuPDF, and honestly detect scanned PDFs requiring OCR.
+      </p>
+
+      <form method="post" action="{{ url_for('resume.upload') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="dropzone mb-3" id="resumeDropzone">
+          <i class="bi bi-cloud-arrow-up display-5 text-primary d-block mb-2"></i>
+          <div class="fw-semibold">Drag &amp; drop your PDF resume here, or click to browse</div>
+          <div class="small text-muted mt-1">Only text-based <code>.pdf</code> files up to 5 MB</div>
+          <input type="file" name="resume" id="resumeFileInput" class="d-none" accept=".pdf,application/pdf" required>
+          <div id="selectedFileName" class="badge badge-soft-brand mt-3 px-3 py-2 d-none"></div>
+        </div>
+        <button type="submit" class="btn btn-brand w-100 py-2">
+          <i class="bi bi-cpu me-1"></i>Upload &amp; Analyze Resume
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-clean p-4 mb-3">
+      <h3 class="h6 fw-bold mb-2">How Resume Extraction Works</h3>
+      <ul class="small text-secondary mb-0 ps-3">
+        <li class="mb-1">Extracts programming, frontend, backend, database, tools, and ML skills.</li>
+        <li class="mb-1">Identifies hints for projects, internships, and education sections.</li>
+        <li class="mb-1">Never assumes extraction is 100% accurate — you review, remove, and add skills manually next.</li>
+        <li>Scanned image PDFs are clearly flagged as needing OCR instead of fabricating output.</li>
+      </ul>
+    </div>
+
+    <div class="card-clean p-4">
+      <h3 class="h6 fw-bold mb-3">Uploaded Resumes ({{ resumes|length }})</h3>
+      {% if resumes %}
+        <div class="d-flex flex-column gap-2">
+          {% for r in resumes %}
+            <div class="p-3 rounded-3 border bg-light-subtle">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="min-w-0">
+                  <div class="fw-semibold small text-truncate">{{ r.original_filename }}</div>
+                  <div class="small text-muted">{{ (r.file_size_bytes / 1024)|round(1) }} KB · {{ r.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</div>
+                </div>
+                <span class="badge rounded-pill {% if r.extraction_status == 'processed' %}badge-soft-success{% elif r.extraction_status == 'needs_ocr' %}badge-soft-warning{% else %}badge-soft-danger{% endif %}">
+                  {{ r.extraction_status|replace('_', ' ')|title }}
+                </span>
+              </div>
+              <div class="d-flex gap-2 mt-2">
+                <a href="{{ url_for('resume.analysis', resume_id=r.id) }}" class="btn btn-sm btn-outline-brand">Analysis</a>
+                <a href="{{ url_for('resume.download_file', resume_id=r.id) }}" class="btn btn-sm btn-outline-secondary">Download</a>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">You have not uploaded any resume yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

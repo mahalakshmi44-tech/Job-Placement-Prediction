@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}Candidate Dashboard — PlaceAI{% endblock %}
+{% block page_title %}Candidate Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h2 class="h4 fw-bold mb-1">Welcome, {{ current_user.full_name }}</h2>
+    <p class="text-secondary small mb-0">
+      Track your resume analysis, verified skills, assessment scores, and estimated placement readiness.
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('resume.upload') }}" class="btn btn-outline-brand btn-sm"><i class="bi bi-upload me-1"></i>Upload Resume</a>
+    <a href="{{ url_for('assessment.technical_hub') }}" class="btn btn-brand btn-sm"><i class="bi bi-play-fill me-1"></i>Start Assessment</a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Profile Completion</span>
+        <span class="stat-icon badge-soft-brand" style="width:36px;height:36px;font-size:1rem;"><i class="bi bi-person-check"></i></span>
+      </div>
+      <div class="stat-value">{{ completion.percentage }}%</div>
+      <div class="progress mt-2" style="height:6px;">
+        <div class="progress-bar" style="width:{{ completion.percentage }}%;background:var(--brand);"></div>
+      </div>
+      <div class="small text-muted mt-1">{{ completion.completed_steps }} of {{ completion.total_steps }} steps done</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Technical Average</span>
+        <span class="stat-icon badge-soft-info" style="width:36px;height:36px;font-size:1rem;"><i class="bi bi-code-slash"></i></span>
+      </div>
+      {% if scores.technical_score is not none %}
+        <div class="stat-value">{{ scores.technical_score|round(1) }}%</div>
+        <div class="small text-muted mt-1">{{ scores.skill_scores|length }} skill(s) assessed</div>
+      {% else %}
+        <div class="stat-value fs-5 text-muted pt-1">Not assessed</div>
+        <div class="small text-muted mt-1">Unassessed ≠ 0%</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Aptitude / Communication</span>
+        <span class="stat-icon badge-soft-success" style="width:36px;height:36px;font-size:1rem;"><i class="bi bi-clipboard2-check"></i></span>
+      </div>
+      <div class="d-flex align-items-baseline gap-2">
+        <span class="fw-bold fs-4">{{ (scores.aptitude_score|round(0)|int ~ '%') if scores.aptitude_score is not none else '—' }}</span>
+        <span class="text-muted">/</span>
+        <span class="fw-bold fs-4">{{ (scores.communication_score|round(0)|int ~ '%') if scores.communication_score is not none else '—' }}</span>
+      </div>
+      <div class="small text-muted mt-1">Aptitude / Written Comm</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="stat-label">Placement Estimate</span>
+        <span class="stat-icon badge-soft-warning" style="width:36px;height:36px;font-size:1rem;"><i class="bi bi-cpu"></i></span>
+      </div>
+      {% if latest_prediction %}
+        <div class="stat-value">{{ latest_prediction.placement_probability|round(1) }}%</div>
+        <div class="small mt-1">
+          {% if latest_prediction.is_demo_model %}
+            <span class="badge badge-soft-warning">Demo Model Estimate</span>
+          {% else %}
+            <span class="badge badge-soft-info">ML Estimate</span>
+          {% endif %}
+        </div>
+      {% else %}
+        <div class="stat-value fs-5 text-muted pt-1">Pending</div>
+        <a href="{{ url_for('main.prediction') }}" class="small text-decoration-none">Generate prediction →</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Status Row: Resume & Skills -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card-clean p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0">Resume Status</h3>
+        <a href="{{ url_for('resume.upload') }}" class="small text-decoration-none">Manage</a>
+      </div>
+      {% if latest_resume %}
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="stat-icon badge-soft-brand"><i class="bi bi-file-earmark-pdf"></i></div>
+          <div class="min-w-0">
+            <div class="fw-semibold text-truncate">{{ latest_resume.original_filename }}</div>
+            <div class="small text-muted">{{ latest_resume.uploaded_at.strftime('%Y-%m-%d %H:%M') }} · {{ latest_resume.page_count }} page(s)</div>
+          </div>
+        </div>
+        {% if latest_resume.extraction_status == 'processed' %}
+          <span class="badge badge-soft-success rounded-pill px-3 py-1">Text Extracted</span>
+        {% elif latest_resume.extraction_status == 'needs_ocr' %}
+          <span class="badge badge-soft-warning rounded-pill px-3 py-1">Needs OCR (Scanned PDF)</span>
+        {% else %}
+          <span class="badge badge-soft-danger rounded-pill px-3 py-1">{{ latest_resume.extraction_status|title }}</span>
+        {% endif %}
+        <div class="mt-3">
+          <a href="{{ url_for('resume.analysis', resume_id=latest_resume.id) }}" class="btn btn-sm btn-outline-brand w-100">View Resume Analysis</a>
+        </div>
+      {% else %}
+        <p class="small text-secondary mb-3">No resume uploaded yet. Upload a text-based PDF to auto-detect your skills.</p>
+        <a href="{{ url_for('resume.upload') }}" class="btn btn-sm btn-brand w-100">Upload PDF Resume</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card-clean p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0">Your Skills ({{ all_skills|length }})</h3>
+        <div class="d-flex gap-2">
+          <a href="{{ url_for('skills.confirm') }}" class="small text-decoration-none">Confirm</a>
+          <a href="{{ url_for('skills.select') }}" class="small text-decoration-none fw-semibold">+ Add Skills</a>
+        </div>
+      </div>
+      {% if all_skills %}
+        <div class="mb-2 small text-muted fw-semibold">Extracted from Resume ({{ extracted_skills|length }})</div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {% for s in extracted_skills %}
+            <span class="skill-chip {{ 'has-bank' if s.has_question_bank else 'no-bank' }}">
+              {{ s.name }}
+              {% if s.is_confirmed %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-clock text-warning"></i>{% endif %}
+            </span>
+          {% else %}
+            <span class="small text-muted">None extracted yet.</span>
+          {% endfor %}
+        </div>
+        <div class="mb-2 small text-muted fw-semibold">Manually Added Skills ({{ added_skills|length }})</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for s in added_skills %}
+            <span class="skill-chip {{ 'has-bank' if s.has_question_bank else 'no-bank' }}">{{ s.name }}</span>
+          {% else %}
+            <span class="small text-muted">Add any additional skills using Dynamic Skill Input.</span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-secondary mb-3">No skills added yet. Upload a resume or manually add technologies you know.</p>
+        <a href="{{ url_for('skills.select') }}" class="btn btn-sm btn-outline-brand">Go to Dynamic Skill Input</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card-clean p-4 h-100">
+      <h3 class="h6 fw-bold mb-1">Skill-Wise Scores</h3>
+      <p class="small text-muted mb-3">Completed technical assessments only</p>
+      {% if chart_data.skill_labels %}
+        <div class="chart-box"><canvas id="skillScoreChart"></canvas></div>
+      {% else %}
+        <div class="text-center py-5 text-muted small">
+          <i class="bi bi-bar-chart fs-2 d-block mb-2 opacity-50"></i>
+          Complete a technical skill quiz to see this chart.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-clean p-4 h-100">
+      <h3 class="h6 fw-bold mb-1">Assessment Performance</h3>
+      <p class="small text-muted mb-3">Technical, Aptitude, Communication &amp; Profile</p>
+      <div class="chart-box"><canvas id="performanceChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-clean p-4 h-100">
+      <h3 class="h6 fw-bold mb-1">Score Comparison</h3>
+      <p class="small text-muted mb-3">Your recorded scores vs 75% readiness target</p>
+      <div class="chart-box"><canvas id="comparisonChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Row: Checklist & Top Suggestions -->
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card-clean p-4 h-100">
+      <h3 class="h6 fw-bold mb-3">Workflow Checklist</h3>
+      <ul class="list-group list-group-flush">
+        {% for label, done in completion.steps %}
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center small">
+            <span>
+              {% if done %}
+                <i class="bi bi-check-circle-fill text-success me-2"></i>
+              {% else %}
+                <i class="bi bi-circle text-muted me-2"></i>
+              {% endif %}
+              {{ label }}
+            </span>
+            <span class="badge {{ 'badge-soft-success' if done else 'badge-soft-muted' }} rounded-pill">{{ 'Done' if done else 'Pending' }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card-clean p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0">Improvement Suggestions</h3>
+        <a href="{{ url_for('main.suggestions') }}" class="small text-decoration-none fw-semibold">Full Plan →</a>
+      </div>
+      {% if recommendations %}
+        <div class="d-flex flex-column gap-2">
+          {% for r in recommendations %}
+            <div class="p-3 rounded-3 border bg-light-subtle">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <span class="fw-semibold small">{{ r.title }}</span>
+                <span class="badge rounded-pill {% if r.priority == 'high' %}badge-soft-danger{% elif r.priority == 'medium' %}badge-soft-warning{% elif r.priority == 'low' %}badge-soft-success{% else %}badge-soft-info{% endif %}">
+                  {{ r.priority|title }}
+                </span>
+              </div>
+              <p class="small text-secondary mb-0">{{ r.suggestion_text }}</p>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-secondary mb-3">Complete assessments or visit the Improvement Plan page to generate personalized recommendations based on your actual scores.</p>
+        <a href="{{ url_for('main.suggestions') }}" class="btn btn-sm btn-outline-brand">Generate Suggestions</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const chartData = {{ chart_data | tojson }};
+  const primaryColor = '#4f46e5';
+
+  // 1. Skill Score Bar Chart
+  const skillCanvas = document.getElementById('skillScoreChart');
+  if (skillCanvas && chartData.skill_labels.length > 0) {
+    new Chart(skillCanvas, {
+      type: 'bar',
+      data: {
+        labels: chartData.skill_labels,
+        datasets: [{
+          label: 'Score (%)',
+          data: chartData.skill_values,
+          backgroundColor: chartData.skill_values.map(v => v >= 75 ? '#22c55e' : (v >= 50 ? '#f59e0b' : '#ef4444')),
+          borderRadius: 8,
+          maxBarThickness: 42
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  // 2. Overall Performance Chart (radar or bar for available values)
+  const perfCanvas = document.getElementById('performanceChart');
+  if (perfCanvas) {
+    const cleanValues = chartData.overall_values.map(v => v === null ? 0 : v);
+    const bgColors = chartData.overall_values.map(v => v === null ? '#e2e8f0' : 'rgba(79, 70, 229, 0.78)');
+    new Chart(perfCanvas, {
+      type: 'bar',
+      data: {
+        labels: chartData.overall_labels,
+        datasets: [{
+          label: 'Score (%)',
+          data: cleanValues,
+          backgroundColor: bgColors,
+          borderRadius: 8,
+          maxBarThickness: 36
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 100 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => chartData.overall_values[ctx.dataIndex] === null ? 'Not yet assessed' : ctx.parsed.y + '%'
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // 3. Score Comparison Chart vs 75% target
+  const compCanvas = document.getElementById('comparisonChart');
+  if (compCanvas) {
+    const labels = [];
+    const actual = [];
+    const target = [];
+    chartData.overall_labels.forEach((lbl, idx) => {
+      if (chartData.overall_values[idx] !== null) {
+        labels.push(lbl);
+        actual.push(chartData.overall_values[idx]);
+        target.push(75);
+      }
+    });
+    if (labels.length === 0) {
+      labels.push('Technical', 'Aptitude', 'Comm');
+      actual.push(0, 0, 0);
+      target.push(75, 75, 75);
+    }
+    new Chart(compCanvas, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Your Score',
+            data: actual,
+            borderColor: primaryColor,
+            backgroundColor: 'rgba(79, 70, 229, 0.12)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4
+          },
+          {
+            label: 'Target (75%)',
+            data: target,
+            borderColor: '#10b981',
+            borderDash: [6, 4],
+            pointRadius: 2,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 100 } }
+      }
+    });
+  }
+</script>
+{% endblock %}

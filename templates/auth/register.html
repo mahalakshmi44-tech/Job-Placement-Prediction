@@ -1,0 +1,59 @@
+{% set public_layout = true %}
+{% extends "base.html" %}
+{% block title %}Candidate Registration — PlaceAI{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-7">
+        <div class="auth-card">
+          <div class="text-center mb-4">
+            <span class="brand-icon mb-3"><i class="bi bi-person-plus"></i></span>
+            <h1 class="h4 fw-bold mb-1">Create Candidate Account</h1>
+            <p class="text-secondary small mb-0">Start your resume analysis, skill assessments, and placement readiness check.</p>
+          </div>
+          <form method="post" action="{{ url_for('auth.register') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="full_name" class="form-label fw-semibold small">Full Name</label>
+                <input type="text" class="form-control" id="full_name" name="full_name" value="{{ form_data.get('full_name', '') }}" placeholder="e.g., Ananya Sharma" required>
+              </div>
+              <div class="col-md-6">
+                <label for="email" class="form-label fw-semibold small">Email Address</label>
+                <input type="email" class="form-control" id="email" name="email" value="{{ form_data.get('email', '') }}" placeholder="you@example.com" required>
+              </div>
+              <div class="col-md-6">
+                <label for="password" class="form-label fw-semibold small">Password</label>
+                <input type="password" class="form-control" id="password" name="password" placeholder="Min 8 chars, letters & numbers" required>
+              </div>
+              <div class="col-md-6">
+                <label for="confirm_password" class="form-label fw-semibold small">Confirm Password</label>
+                <input type="password" class="form-control" id="confirm_password" name="confirm_password" placeholder="Re-enter password" required>
+              </div>
+              <div class="col-md-5">
+                <label for="qualification" class="form-label fw-semibold small">Qualification</label>
+                <input type="text" class="form-control" id="qualification" name="qualification" value="{{ form_data.get('qualification', '') }}" placeholder="e.g., B.Tech / B.E / MCA" required>
+              </div>
+              <div class="col-md-4">
+                <label for="department" class="form-label fw-semibold small">Department</label>
+                <input type="text" class="form-control" id="department" name="department" value="{{ form_data.get('department', '') }}" placeholder="e.g., Computer Science" required>
+              </div>
+              <div class="col-md-3">
+                <label for="graduation_year" class="form-label fw-semibold small">Graduation Year</label>
+                <input type="number" class="form-control" id="graduation_year" name="graduation_year" value="{{ form_data.get('graduation_year', '') }}" min="1990" max="2035" placeholder="2026" required>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-brand w-100 py-2 mt-4">Create Candidate Account</button>
+          </form>
+          <div class="text-center mt-4 pt-2 border-top small text-secondary">
+            Already registered?
+            <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in here</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

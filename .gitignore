@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.env
+venv/
+.venv/
+instance/
+uploads/*
+!uploads/.gitkeep
+tests/tmp_uploads/
+.pytest_cache/
+!ml/artifacts/placement_model.joblib
+!ml/artifacts/.gitkeep

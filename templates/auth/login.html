@@ -1,0 +1,41 @@
+{% set public_layout = true %}
+{% extends "base.html" %}
+{% block title %}Candidate Login — PlaceAI{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-6 col-lg-5">
+        <div class="auth-card">
+          <div class="text-center mb-4">
+            <span class="brand-icon mb-3"><i class="bi bi-box-arrow-in-right"></i></span>
+            <h1 class="h4 fw-bold mb-1">Welcome Back</h1>
+            <p class="text-secondary small mb-0">Sign in to your private candidate workspace.</p>
+          </div>
+          <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label for="email" class="form-label fw-semibold small">Email Address</label>
+              <input type="email" class="form-control" id="email" name="email" value="{{ email|default('') }}" placeholder="you@example.com" required autofocus>
+            </div>
+            <div class="mb-3">
+              <label for="password" class="form-label fw-semibold small">Password</label>
+              <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+            </div>
+            <div class="form-check mb-4">
+              <input class="form-check-input" type="checkbox" id="remember" name="remember">
+              <label class="form-check-label small text-secondary" for="remember">Keep me signed in on this device</label>
+            </div>
+            <button type="submit" class="btn btn-brand w-100 py-2">Sign In</button>
+          </form>
+          <div class="text-center mt-4 pt-2 border-top small text-secondary">
+            New to PlaceAI?
+            <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create a candidate account</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

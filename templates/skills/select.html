@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Dynamic Skill Input — PlaceAI{% endblock %}
+{% block page_title %}Dynamic Skill Input{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card-clean p-4 mb-4">
+      <h2 class="h5 fw-bold mb-1">Add Any Technical Skill</h2>
+      <p class="small text-secondary mb-3">
+        Search our skill dictionary or type any custom technology (e.g., <em>React, Spring Boot, AWS, Docker, Django</em>). Duplicates are automatically prevented and normalized.
+      </p>
+
+      <form method="post" action="{{ url_for('skills.select') }}" id="manualSkillForm" class="position-relative">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="input-group skill-input-row">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" id="skillSearchInput" name="skill_name" class="form-control" placeholder="Search or enter a skill name (e.g., Java, React, AWS)..." autocomplete="off" required>
+          <button type="submit" id="addSkillBtn" class="btn btn-brand"><i class="bi bi-plus-lg me-1"></i>Add Skill</button>
+        </div>
+        <div id="skillAutocomplete" class="autocomplete-dropdown d-none"></div>
+      </form>
+      <div id="skillFeedback" class="small mt-2 d-none"></div>
+
+      <hr class="my-4">
+      <div class="small fw-semibold text-muted mb-2">Quick Add Popular Skills (Question Bank Ready)</div>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for s in suggested_catalog if s.has_question_bank %}
+          <button type="button" class="btn btn-sm btn-outline-brand quick-add-skill" data-skill="{{ s.name }}">
+            + {{ s.name }}
+          </button>
+        {% endfor %}
+      </div>
+      <div class="small fw-semibold text-muted mb-2">Other Dictionary Skills</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for s in suggested_catalog if not s.has_question_bank %}
+          <button type="button" class="btn btn-sm btn-outline-secondary quick-add-skill" data-skill="{{ s.name }}">
+            + {{ s.name }}
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-clean p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0">Selected Skills (<span id="selectedSkillCount">{{ candidate_skills|length }}</span>)</h3>
+        <a href="{{ url_for('assessment.technical_hub') }}" class="btn btn-sm btn-brand">Start Tests →</a>
+      </div>
+      <div id="selectedSkillsContainer" class="d-flex flex-wrap gap-2 mb-3">
+        {% for s in candidate_skills %}
+          <span class="skill-chip {{ 'has-bank' if s.has_question_bank else 'no-bank' }}" data-cs-id="{{ s.candidate_skill_id }}">
+            {{ s.name }}
+            <button type="button" class="btn-remove js-remove-skill" data-cs-id="{{ s.candidate_skill_id }}" title="Remove {{ s.name }}">&times;</button>
+          </span>
+        {% else %}
+          <span class="small text-muted" id="noSkillsPlaceholder">No skills selected yet.</span>
+        {% endfor %}
+      </div>
+
+      <div class="p-3 rounded-3 bg-light small text-secondary">
+        <div class="mb-1"><span class="skill-chip has-bank py-0 px-2 me-1" style="font-size:0.75rem;">Indigo</span> Seeded MCQ question bank ready</div>
+        <div><span class="skill-chip no-bank py-0 px-2 me-1" style="font-size:0.75rem;">Amber</span> Questions not yet available {% if llm_configured %}(LLM generation enabled){% else %}(set <code>LLM_API_KEY</code> to generate){% endif %}</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const input = document.getElementById('skillSearchInput');
+  const dropdown = document.getElementById('skillAutocomplete');
+  const form = document.getElementById('manualSkillForm');
+  const feedback = document.getElementById('skillFeedback');
+  const container = document.getElementById('selectedSkillsContainer');
+  const countEl = document.getElementById('selectedSkillCount');
+
+  function showFeedback(msg, isError = false) {
+    feedback.textContent = msg;
+    feedback.className = `small mt-2 ${isError ? 'text-danger' : 'text-success fw-semibold'}`;
+  }
+
+  function updateCount(delta) {
+    countEl.textContent = Math.max(0, parseInt(countEl.textContent || '0', 10) + delta);
+  }
+
+  async function addSkillAjax(name) {
+    const trimmed = (name || '').trim();
+    if (!trimmed) return;
+    try {
+      const resp = await fetch('/api/skills/add', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify({ name: trimmed })
+      });
+      const data = await resp.json();
+      if (!data.ok) {
+        showFeedback(data.message || 'Could not add skill.', true);
+        return;
+      }
+      showFeedback(data.message, false);
+      input.value = '';
+      dropdown.classList.add('d-none');
+      if (data.created) {
+        const placeholder = document.getElementById('noSkillsPlaceholder');
+        if (placeholder) placeholder.remove();
+        const s = data.skill;
+        const chip = document.createElement('span');
+        chip.className = `skill-chip ${s.has_question_bank ? 'has-bank' : 'no-bank'}`;
+        chip.dataset.csId = s.candidate_skill_id;
+        chip.textContent = s.name + ' ';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-remove js-remove-skill';
+        btn.dataset.csId = s.candidate_skill_id;
+        btn.innerHTML = '&times;';
+        chip.appendChild(btn);
+        container.appendChild(chip);
+        updateCount(1);
+      }
+    } catch {
+      showFeedback('Network error while adding skill.', true);
+    }
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    addSkillAjax(input.value);
+  });
+
+  document.querySelectorAll('.quick-add-skill').forEach((btn) => {
+    btn.addEventListener('click', () => addSkillAjax(btn.dataset.skill));
+  });
+
+  container.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.js-remove-skill');
+    if (!btn) return;
+    const csId = btn.dataset.csId;
+    try {
+      const resp = await fetch(`/api/skills/remove/${csId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        btn.closest('.skill-chip').remove();
+        updateCount(-1);
+        showFeedback(data.message, false);
+      }
+    } catch {
+      showFeedback('Failed to remove skill.', true);
+    }
+  });
+
+  let debounceTimer;
+  input.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    const q = input.value.trim();
+    if (!q) {
+      dropdown.classList.add('d-none');
+      return;
+    }
+    debounceTimer = setTimeout(async () => {
+      const resp = await fetch(`/api/skills/search?q=${encodeURIComponent(q)}`);
+      const data = await resp.json();
+      dropdown.innerHTML = '';
+      if (!data.results || data.results.length === 0) {
+        dropdown.classList.add('d-none');
+        return;
+      }
+      data.results.forEach((s) => {
+        const div = document.createElement('div');
+        div.className = 'autocomplete-item';
+        const left = document.createElement('span');
+        left.textContent = s.name;
+        const right = document.createElement('span');
+        right.className = `badge rounded-pill ${s.has_question_bank ? 'badge-soft-success' : 'badge-soft-muted'}`;
+        right.textContent = s.has_question_bank ? `${s.question_count} MCQs` : s.category;
+        div.appendChild(left);
+        div.appendChild(right);
+        div.addEventListener('click', () => addSkillAjax(s.name));
+        dropdown.appendChild(div);
+      });
+      dropdown.classList.remove('d-none');
+    }, 180);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!form.contains(e.target)) dropdown.classList.add('d-none');
+  });
+});
+</script>
+{% endblock %}

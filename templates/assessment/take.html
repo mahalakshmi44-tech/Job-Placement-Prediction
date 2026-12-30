@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — PlaceAI{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="card-clean p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+    <div>
+      <h2 class="h5 fw-bold mb-1">{{ title }}</h2>
+      <p class="small text-secondary mb-0">{{ subtitle }}</p>
+    </div>
+    <span class="badge badge-soft-brand rounded-pill px-3 py-2 fs-6">
+      Answered: <span id="answeredCount">0</span> / {{ questions|length }}
+    </span>
+  </div>
+</div>
+
+<form method="post" id="assessmentForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  {% set prev_group = namespace(name='') %}
+  {% for q in questions %}
+    {% if group_by_skill|default(false) and q.category_or_skill != prev_group.name %}
+      {% set prev_group.name = q.category_or_skill %}
+      <div class="d-flex align-items-center gap-2 mt-4 mb-2">
+        <span class="badge bg-dark text-white rounded-pill px-3 py-2">
+          <i class="bi bi-code-square me-1"></i>{{ q.category_or_skill }} Section
+        </span>
+        <hr class="flex-grow-1 my-0">
+      </div>
+    {% endif %}
+    <div class="card-clean p-4 mb-3">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="badge badge-soft-muted rounded-pill">Q{{ q.order }} · {{ q.category_or_skill|pretty_cat }}</span>
+        <span class="small text-muted text-capitalize">{{ q.difficulty_level }}</span>
+      </div>
+
+      {% if q.passage %}
+        <div class="p-3 rounded-3 bg-light border-start border-4 border-primary small text-secondary mb-3">
+          <strong>Passage:</strong> {{ q.passage }}
+        </div>
+      {% endif %}
+
+      <h3 class="h6 fw-semibold mb-3">{{ q.question_text }}</h3>
+
+      {% set opts = [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
+      {% for opt_key, opt_text in opts %}
+        <div>
+          <input class="option-input d-none" type="radio" name="answer_{{ q.aq_id }}" id="q{{ q.aq_id }}_{{ opt_key }}" value="{{ opt_key }}" {% if q.selected_option == opt_key %}checked{% endif %}>
+          <label class="option-label" for="q{{ q.aq_id }}_{{ opt_key }}">
+            <span class="option-badge">{{ opt_key }}</span>
+            <span class="small pt-1">{{ opt_text }}</span>
+          </label>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  {% if show_voice_panel %}
+    <div class="card-clean p-4 mb-4 border-primary-subtle">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-mic me-1 text-primary"></i>Optional Spoken Practice (Non-Penalizing)</h3>
+        <span class="badge badge-soft-info rounded-pill">Optional</span>
+      </div>
+      <p class="small text-secondary mb-3">
+        Record or paste a brief 30-second self-introduction for approximate pace and filler-word feedback.
+        If your browser does not support voice recognition or recording fails, your written score is unaffected.
+      </p>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button type="button" id="startVoiceBtn" class="btn btn-sm btn-outline-brand"><i class="bi bi-mic-fill me-1"></i>Start Recording</button>
+        <button type="button" id="stopVoiceBtn" class="btn btn-sm btn-outline-danger" disabled><i class="bi bi-stop-fill me-1"></i>Stop</button>
+        <span id="voiceStatus" class="small text-muted align-self-center"></span>
+      </div>
+      <textarea name="voice_transcript" id="voiceTranscript" class="form-control form-control-sm mb-2" rows="3" placeholder="Optional transcript appears here (or leave blank to skip)..."></textarea>
+      <input type="hidden" name="voice_duration" id="voiceDuration" value="0">
+    </div>
+  {% endif %}
+
+  <div class="card-clean p-3 assessment-submit-bar sticky-bottom shadow-sm">
+    <span class="small text-muted">Review your answers before submitting. Scores are calculated on the backend.</span>
+    <button type="submit" class="btn btn-brand px-4"><i class="bi bi-check2-circle me-1"></i>Submit Assessment</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+{% if show_voice_panel %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const startBtn = document.getElementById('startVoiceBtn');
+  const stopBtn = document.getElementById('stopVoiceBtn');
+  const statusEl = document.getElementById('voiceStatus');
+  const transcriptEl = document.getElementById('voiceTranscript');
+  const durationEl = document.getElementById('voiceDuration');
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRec) {
+    statusEl.textContent = 'Browser speech-to-text unavailable — you may skip this optional section safely.';
+    startBtn.disabled = true;
+    return;
+  }
+
+  const recognition = new SpeechRec();
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.lang = 'en-US';
+  let startTime = 0;
+
+  recognition.onresult = (event) => {
+    let text = '';
+    for (let i = 0; i < event.results.length; i++) {
+      text += event.results[i][0].transcript + ' ';
+    }
+    transcriptEl.value = (transcriptEl.value + ' ' + text).trim();
+  };
+
+  recognition.onerror = () => {
+    statusEl.textContent = 'Recording unavailable or denied — skipped safely (no penalty to your written score).';
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  };
+
+  recognition.onend = () => {
+    if (startTime > 0) {
+      durationEl.value = Math.round((Date.now() - startTime) / 1000);
+    }
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  };
+
+  startBtn.addEventListener('click', () => {
+    try {
+      startTime = Date.now();
+      recognition.start();
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      statusEl.textContent = 'Listening... speak naturally.';
+    } catch {
+      statusEl.textContent = 'Could not start microphone (optional — no penalty).';
+    }
+  });
+
+  stopBtn.addEventListener('click', () => {
+    recognition.stop();
+    statusEl.textContent = 'Recording stopped. Transcript saved for optional feedback.';
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

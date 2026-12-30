@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Placement Prediction — PlaceAI{% endblock %}
+{% block page_title %}Placement Prediction (Logistic Regression){% endblock %}
+
+{% block content %}
+{% if bundle and bundle.get('is_synthetic_demo') %}
+  <div class="demo-banner mb-4 d-flex gap-2 align-items-start">
+    <i class="bi bi-exclamation-triangle-fill fs-5 mt-1"></i>
+    <div>
+      <strong>Demonstration Model Warning (Synthetic Dataset):</strong>
+      The currently loaded Logistic Regression model was trained on a clearly labeled <em>synthetic demonstration dataset</em>,
+      NOT genuine historical placement records. Do <strong>not</strong> interpret these metrics or probability estimates as
+      reliable real-world placement accuracy or a guarantee of employment.
+    </div>
+  </div>
+{% endif %}
+
+{% if model_err %}
+  <div class="alert alert-danger border-0 shadow-sm mb-4">
+    <strong>Model Unavailable:</strong> {{ model_err }}
+  </div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <!-- Candidate Inputs Summary -->
+  <div class="col-lg-5">
+    <div class="card-clean p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Your Prediction Inputs</h2>
+      {% set rows = [
+        ('Technical Avg Score', features.technical_score, url_for('assessment.technical_hub'), 'Assessed'),
+        ('Aptitude Score', features.aptitude_score, url_for('assessment.aptitude_hub'), 'Assessed'),
+        ('Communication Score', features.communication_score, url_for('assessment.communication_hub'), 'Assessed'),
+        ('Academic Percentage', features.academic_percentage, url_for('main.profile'), 'Self-reported'),
+        ('Experience Score', features.experience_score, url_for('main.profile'), 'Self-reported')
+      ] %}
+      <ul class="list-group list-group-flush mb-4">
+        {% for label, val, link, tag in rows %}
+          <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+            <div>
+              <div class="small fw-semibold">{{ label }}</div>
+              <span class="badge badge-soft-muted" style="font-size:0.68rem;">{{ tag }}</span>
+            </div>
+            {% if val is not none %}
+              <span class="fw-bold text-primary">{{ val|round(1) }}%</span>
+            {% else %}
+              <a href="{{ link }}" class="badge badge-soft-warning text-decoration-none">Missing — Complete</a>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+
+      <form method="post" action="{{ url_for('main.prediction') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-brand w-100 py-2" {% if model_err %}disabled{% endif %}>
+          <i class="bi bi-cpu me-1"></i>Generate Placement Prediction Estimate
+        </button>
+      </form>
+      <p class="small text-muted mt-2 mb-0 text-center">
+        Missing or unassessed scores are never replaced with zero.
+      </p>
+    </div>
+  </div>
+
+  <!-- Prediction Output -->
+  <div class="col-lg-7">
+    <div class="card-clean p-4 h-100 d-flex flex-column justify-content-center">
+      {% if prediction_result and prediction_result.get('ok') %}
+        <div class="text-center mb-3">
+          <div class="prob-ring {{ prediction_result.band_color }} mb-3">
+            <div class="prob-ring-val">{{ prediction_result.placement_probability }}%</div>
+            <div class="prob-ring-lbl">Estimate</div>
+          </div>
+          <h3 class="h5 fw-bold mb-1">{{ prediction_result.predicted_label }}</h3>
+          <span class="badge badge-soft-{{ prediction_result.band_color }} rounded-pill px-3 py-1">
+            {{ prediction_result.readiness_band }}
+          </span>
+        </div>
+        <div class="p-3 rounded-3 bg-light small text-secondary mb-3">
+          <strong>Model:</strong> {{ prediction_result.algorithm }} (<code>{{ prediction_result.model_version }}</code>)<br>
+          <strong>Data Source:</strong> {{ 'Synthetic Demonstration Data' if prediction_result.is_synthetic_demo else 'Historical Records' }}
+          ({{ prediction_result.sample_count }} samples)<br>
+          <strong>Disclaimer:</strong> {{ prediction_result.disclaimer }}
+        </div>
+        <div class="text-center">
+          <a href="{{ url_for('main.suggestions') }}" class="btn btn-outline-brand btn-sm"><i class="bi bi-lightbulb me-1"></i>View Personalized Improvement Plan</a>
+        </div>
+      {% else %}
+        <div class="text-center py-4">
+          <i class="bi bi-speedometer2 display-4 text-muted opacity-50 mb-3 d-block"></i>
+          <h3 class="h6 fw-bold">Ready to Estimate Placement Probability?</h3>
+          <p class="small text-secondary mb-0">
+            Complete all 5 required inputs on the left and click <strong>Generate Placement Prediction Estimate</strong>.
+            The Logistic Regression pipeline uses the exact same preprocessing scaler fitted during training.
+          </p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Model Evaluation Metrics -->
+{% if bundle %}
+<div class="card-clean p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Logistic Regression Model Evaluation Metrics</h2>
+      <div class="small text-muted">Version: <code>{{ bundle.model_version }}</code> · Train/Test Split: {{ bundle.train_count }} / {{ bundle.test_count }}</div>
+    </div>
+    <span class="badge {{ 'badge-soft-warning' if bundle.is_synthetic_demo else 'badge-soft-success' }} rounded-pill px-3 py-1">
+      {{ 'Synthetic Demo Data' if bundle.is_synthetic_demo else 'Historical Data' }}
+    </span>
+  </div>
+
+  {% set m = bundle.metrics %}
+  <div class="row g-3 text-center mb-4">
+    <div class="col-6 col-md"><div class="p-3 rounded-3 bg-light"><div class="small text-muted">Accuracy</div><div class="fw-bold fs-5">{{ (m.accuracy * 100)|round(1) }}%</div></div></div>
+    <div class="col-6 col-md"><div class="p-3 rounded-3 bg-light"><div class="small text-muted">Precision</div><div class="fw-bold fs-5">{{ (m.precision * 100)|round(1) }}%</div></div></div>
+    <div class="col-6 col-md"><div class="p-3 rounded-3 bg-light"><div class="small text-muted">Recall</div><div class="fw-bold fs-5">{{ (m.recall * 100)|round(1) }}%</div></div></div>
+    <div class="col-6 col-md"><div class="p-3 rounded-3 bg-light"><div class="small text-muted">F1-Score</div><div class="fw-bold fs-5">{{ (m.f1_score * 100)|round(1) }}%</div></div></div>
+    <div class="col-6 col-md"><div class="p-3 rounded-3 bg-light"><div class="small text-muted">ROC-AUC</div><div class="fw-bold fs-5">{{ m.roc_auc if m.roc_auc is not none else 'N/A' }}</div></div></div>
+  </div>
+
+  <div class="row g-4 align-items-center">
+    {% if cm_plot_exists %}
+      <div class="col-md-6 text-center">
+        <img src="{{ url_for('static', filename='images/ml/confusion_matrix.png') }}" alt="Confusion Matrix" class="img-fluid rounded-3 border">
+      </div>
+    {% endif %}
+    {% if roc_plot_exists %}
+      <div class="col-md-6 text-center">
+        <img src="{{ url_for('static', filename='images/ml/roc_curve.png') }}" alt="ROC Curve" class="img-fluid rounded-3 border">
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+<!-- Candidate Prediction History -->
+<div class="card-clean p-4">
+  <h2 class="h6 fw-bold mb-3">Your Past Prediction Estimates</h2>
+  {% if history %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Tech / Apt / Comm</th>
+            <th>Acad / Exp</th>
+            <th>Probability</th>
+            <th>Model Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+            <tr>
+              <td class="text-muted">{{ h.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td>{{ h.technical_score|round(0)|int }}% / {{ h.aptitude_score|round(0)|int }}% / {{ h.communication_score|round(0)|int }}%</td>
+              <td>{{ h.academic_percentage|round(0)|int }}% / {{ h.experience_score|round(0)|int }}%</td>
+              <td class="fw-bold">{{ h.placement_probability|round(1) }}%</td>
+              <td><span class="badge rounded-pill {{ 'badge-soft-warning' if h.is_demo_model else 'badge-soft-info' }}">{{ 'Demo Model' if h.is_demo_model else 'ML Model' }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No predictions saved yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

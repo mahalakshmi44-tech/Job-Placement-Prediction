@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Improvement Suggestions — PlaceAI{% endblock %}
+{% block page_title %}Personalized Improvement Plan{% endblock %}
+
+{% block content %}
+<div class="card-clean p-4 mb-4">
+  <h2 class="h5 fw-bold mb-1">Actionable Suggestions Based on Your Actual Scores</h2>
+  <p class="small text-secondary mb-0">
+    Recommendations update automatically whenever you complete a technical, aptitude, or communication assessment.
+  </p>
+</div>
+
+{% set sections = [
+  ('high', 'High Priority Focus Areas (< 50%)', 'badge-soft-danger', 'border-danger'),
+  ('medium', 'Growth Opportunities (50%–74%)', 'badge-soft-warning', 'border-warning'),
+  ('info', 'Next Steps to Complete', 'badge-soft-info', 'border-info'),
+  ('low', 'Your Strength Areas (≥ 75%)', 'badge-soft-success', 'border-success')
+] %}
+
+{% for key, heading, badge_cls, border_cls in sections %}
+  {% set items = grouped.get(key, []) %}
+  {% if items %}
+    <h3 class="h6 fw-bold mb-3 mt-2">{{ heading }}</h3>
+    <div class="row g-3 mb-4">
+      {% for r in items %}
+        <div class="col-md-6">
+          <div class="card-clean p-4 h-100 border-start border-4 {{ border_cls }}">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <div class="fw-bold">{{ r.title }}</div>
+              <span class="badge {{ badge_cls }} rounded-pill">{{ r.category|title }}</span>
+            </div>
+            <p class="small text-secondary mb-2">{{ r.suggestion_text }}</p>
+            {% if r.actions %}
+              <ul class="small text-muted mb-0 ps-3">
+                {% for act in r.actions %}<li class="mb-1">{{ act }}</li>{% endfor %}
+              </ul>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endfor %}
+{% endblock %}

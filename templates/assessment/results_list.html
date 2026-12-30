@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Assessment Results — PlaceAI{% endblock %}
+{% block page_title %}Assessment Results{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label mb-1">Technical Average</div>
+      <div class="stat-value">{{ (summary.technical_score|round(1)|string ~ '%') if summary.technical_score is not none else 'Not assessed' }}</div>
+      <div class="small text-muted mt-1">{{ summary.skill_scores|length }} skill(s) completed</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label mb-1">Latest Aptitude</div>
+      <div class="stat-value">{{ (summary.aptitude_score|round(1)|string ~ '%') if summary.aptitude_score is not none else 'Not assessed' }}</div>
+      <div class="small text-muted mt-1">Logical, numerical, verbal, problem solving</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-label mb-1">Latest Communication</div>
+      <div class="stat-value">{{ (summary.communication_score|round(1)|string ~ '%') if summary.communication_score is not none else 'Not assessed' }}</div>
+      <div class="small text-muted mt-1">Written grammar, vocab, correction, reading</div>
+    </div>
+  </div>
+</div>
+
+{% if summary.skill_scores %}
+<div class="card-clean p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Latest Skill-Wise Technical Scores</h2>
+  <div class="row g-3">
+    {% for skill_name, info in summary.skill_scores.items() %}
+      <div class="col-sm-6 col-lg-3">
+        <div class="p-3 rounded-3 border bg-light-subtle">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="fw-bold">{{ skill_name }}</span>
+            <span class="badge rounded-pill {% if info.score >= 75 %}badge-soft-success{% elif info.score >= 50 %}badge-soft-warning{% else %}badge-soft-danger{% endif %}">{{ info.score|round(0)|int }}%</span>
+          </div>
+          <div class="small text-muted mb-2">{{ info.correct }} / {{ info.total }} correct</div>
+          <div class="progress" style="height:6px;"><div class="progress-bar {% if info.score >= 75 %}bg-success{% elif info.score >= 50 %}bg-warning{% else %}bg-danger{% endif %}" style="width:{{ info.score }}%"></div></div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card-clean p-4">
+  <h2 class="h6 fw-bold mb-3">Complete Assessment History ({{ summary.history|length }})</h2>
+  {% if summary.history %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Type</th>
+            <th>Skill / Assessment</th>
+            <th>Correct / Total</th>
+            <th>Score</th>
+            <th>Completed</th>
+            <th class="text-end">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in summary.history %}
+            <tr>
+              <td><span class="badge badge-soft-brand rounded-pill">{{ h.assessment_type|title }}</span></td>
+              <td class="fw-semibold">{{ h.skill_name }}</td>
+              <td>{{ h.correct_answers }} / {{ h.total_questions }}</td>
+              <td class="fw-bold">{{ h.score_percentage|round(1) }}%</td>
+              <td class="text-muted">{{ h.completed_at.strftime('%Y-%m-%d %H:%M') if h.completed_at else '—' }}</td>
+              <td class="text-end"><a href="{{ url_for('assessment.results_detail', assessment_id=h.id) }}" class="btn btn-sm btn-outline-brand">Review</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">You have not completed any assessments yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

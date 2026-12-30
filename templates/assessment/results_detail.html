@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Assessment Report — PlaceAI{% endblock %}
+{% block page_title %}Assessment Report{% endblock %}
+
+{% block content %}
+<div class="card-clean p-4 mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-md-8">
+      <span class="badge badge-soft-brand rounded-pill mb-2">{{ assessment.assessment_type|title }} Assessment</span>
+      <h2 class="h4 fw-bold mb-1">{{ assessment.skill_name }}</h2>
+      <p class="small text-muted mb-0">
+        Completed on {{ assessment.completed_at.strftime('%Y-%m-%d %H:%M') if assessment.completed_at else '—' }}
+        · Formula: (Correct / Total) × 100
+      </p>
+    </div>
+    <div class="col-md-4 text-md-end">
+      <div class="display-5 fw-bold {% if assessment.score_percentage >= 75 %}text-success{% elif assessment.score_percentage >= 50 %}text-warning{% else %}text-danger{% endif %}">
+        {{ assessment.score_percentage|round(1) }}%
+      </div>
+      <div class="small text-secondary">{{ assessment.correct_answers }} correct · {{ assessment.total_questions - assessment.correct_answers }} incorrect</div>
+    </div>
+  </div>
+
+  {% set breakdown = meta.get('category_breakdown', {}) %}
+  {% if breakdown|length > 1 %}
+    <hr class="my-3">
+    <div class="row g-2">
+      {% for k, v in breakdown.items() %}
+        <div class="col-sm-6 col-md-3">
+          <div class="p-2 px-3 rounded-3 bg-light small">
+            <div class="text-muted">{{ k|pretty_cat }}</div>
+            <div class="fw-bold">{{ v.score_percentage|round(1) }}% ({{ v.correct }}/{{ v.total }})</div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+
+{% if meta.get('voice_feedback') and meta['voice_feedback'].get('available') %}
+  {% set vf = meta['voice_feedback'] %}
+  <div class="card-clean p-4 mb-4 border-info-subtle">
+    <h3 class="h6 fw-bold mb-2"><i class="bi bi-mic me-1 text-primary"></i>Optional Voice Fluency Feedback</h3>
+    <div class="row g-2 small mb-2">
+      <div class="col-sm-4">Words spoken: <strong>{{ vf.word_count }}</strong></div>
+      <div class="col-sm-4">Filler words: <strong>{{ vf.filler_count }}</strong></div>
+      <div class="col-sm-4">Approx. pace: <strong>{{ (vf.estimated_wpm ~ ' WPM') if vf.estimated_wpm else 'N/A' }}</strong></div>
+    </div>
+    <div class="small text-secondary">{{ vf.pace_feedback }} {{ vf.clarity_feedback }}</div>
+    <div class="small text-muted mt-1">{{ vf.note }}</div>
+  </div>
+{% endif %}
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('main.prediction') }}" class="btn btn-brand btn-sm"><i class="bi bi-cpu me-1"></i>View Placement Prediction</a>
+  <a href="{{ url_for('main.suggestions') }}" class="btn btn-outline-brand btn-sm"><i class="bi bi-lightbulb me-1"></i>Improvement Suggestions</a>
+  <a href="{{ url_for('assessment.results_list') }}" class="btn btn-outline-secondary btn-sm">All Results</a>
+</div>
+
+<h3 class="h6 fw-bold mb-3">Question-by-Question Review</h3>
+{% for q in questions %}
+  <div class="card-clean p-4 mb-3 border-start border-4 {% if q.is_correct %}border-success{% else %}border-danger{% endif %}">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="badge badge-soft-muted rounded-pill">Q{{ q.order }} · {{ q.category_or_skill|pretty_cat }}</span>
+      {% if q.is_correct %}
+        <span class="badge badge-soft-success rounded-pill"><i class="bi bi-check-lg me-1"></i>Correct</span>
+      {% else %}
+        <span class="badge badge-soft-danger rounded-pill"><i class="bi bi-x-lg me-1"></i>Incorrect</span>
+      {% endif %}
+    </div>
+    {% if q.passage %}
+      <div class="small text-muted bg-light p-2 rounded-2 mb-2">{{ q.passage }}</div>
+    {% endif %}
+    <p class="fw-semibold mb-2">{{ q.question_text }}</p>
+    <div class="small mb-2">
+      Your answer:
+      <strong>{{ q.selected_option if q.selected_option else 'Not answered' }}</strong>
+      &nbsp;|&nbsp;
+      Correct answer:
+      <strong class="text-success">{{ q.correct_option }}</strong>
+    </div>
+    <div class="small text-secondary bg-light p-2 px-3 rounded-2">
+      <strong>Explanation:</strong> {{ q.explanation }}
+    </div>
+  </div>
+{% endfor %}
+{% endblock %}

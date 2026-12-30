@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Technical Assessment — PlaceAI{% endblock %}
+{% block page_title %}Technical Assessment{% endblock %}
+
+{% block content %}
+<!-- Primary Combined Technical Assessment Card (All Selected Skills in ONE Test) -->
+<div class="card-clean p-4 mb-4 border-primary-subtle" style="background: linear-gradient(135deg, #eef2ff 0%, #ffffff 65%);">
+  <div class="row align-items-center g-3">
+    <div class="col-lg-8">
+      <span class="badge badge-soft-brand rounded-pill px-3 py-1 mb-2">
+        <i class="bi bi-collection-play me-1"></i>Single Combined Assessment · {{ per_skill }} MCQs per Skill
+      </span>
+      <h2 class="h4 fw-bold mb-1">Start One Assessment for All Your Skills</h2>
+      {% if ready_skills %}
+        <p class="small text-secondary mb-2">
+          Instead of taking separate tests one by one, answer <strong>{{ per_skill }} questions per skill</strong>
+          across all <strong>{{ ready_skills|length }} ready skill(s)</strong>
+          (<strong>{{ combined_total }} total MCQs</strong>) in a single test.
+          We calculate both your <strong>overall score</strong> and <strong>individual skill-wise scores</strong> automatically.
+        </p>
+        <div class="d-flex flex-wrap gap-1">
+          {% for s in ready_skills %}
+            <span class="badge bg-white border text-dark rounded-pill px-2 py-1">{{ s.name }} ({{ per_skill if s.question_count >= per_skill else s.question_count }})</span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-secondary mb-0">
+          Add or confirm your technical skills first, then come back here to take a single combined test covering all of them.
+        </p>
+      {% endif %}
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      {% if ready_skills %}
+        <form method="post" action="{{ url_for('assessment.technical_start_combined') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-brand btn-lg w-100 py-3">
+            <i class="bi bi-play-circle-fill me-2"></i>Start Combined Test<br>
+            <span class="small fw-normal opacity-90">{{ ready_skills|length }} Skills · {{ combined_total }} MCQs</span>
+          </button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('skills.select') }}" class="btn btn-brand btn-lg w-100">
+          <i class="bi bi-plus-circle me-1"></i>Add Technical Skills
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if missing_skills %}
+  <div class="alert alert-warning border-0 shadow-sm small mb-4">
+    <i class="bi bi-info-circle-fill me-1"></i>
+    <strong>Custom Skill Notice:</strong> These custom skills are not in our built-in 36-skill question bank yet:
+    {% for ms in missing_skills %}<strong>{{ ms.name }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}.
+    They will be skipped in the combined test instead of showing unrelated questions.
+    {% if llm_configured %}You can generate questions for them below using your configured LLM API.{% else %}Set <code>LLM_API_KEY</code> in <code>.env</code> to enable dynamic question generation for custom skills.{% endif %}
+  </div>
+{% endif %}
+
+<!-- Skill-Wise Status Overview -->
+<div class="card-clean p-4 mb-4">
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+    <div>
+      <h3 class="h6 fw-bold mb-0">Your Selected Skills &amp; Latest Scores ({{ candidate_skills|length }})</h3>
+      <p class="small text-muted mb-0">Scores update automatically after submitting the combined test (or an optional 5-MCQ single-skill retake).</p>
+    </div>
+    <a href="{{ url_for('skills.select') }}" class="btn btn-outline-brand btn-sm"><i class="bi bi-plus-circle me-1"></i>Add / Manage Skills</a>
+  </div>
+
+  {% if candidate_skills %}
+    <div class="row g-3">
+      {% for s in candidate_skills %}
+        {% set prev = skill_scores.get(s.name) %}
+        <div class="col-md-6 col-xl-4">
+          <div class="p-3 rounded-3 border h-100 d-flex flex-column justify-content-between bg-light-subtle">
+            <div>
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                <div class="fw-bold">{{ s.name }}</div>
+                <span class="badge badge-soft-muted rounded-pill">{{ s.category }}</span>
+              </div>
+              {% if prev %}
+                <div class="small fw-semibold mb-2 {% if prev.score >= 75 %}text-success{% elif prev.score >= 50 %}text-warning{% else %}text-danger{% endif %}">
+                  Latest Score: {{ prev.score|round(0)|int }}% ({{ prev.correct }}/{{ prev.total }})
+                </div>
+              {% else %}
+                <div class="small text-muted mb-2">Status: Not yet assessed</div>
+              {% endif %}
+            </div>
+            {% if s.has_question_bank %}
+              <form method="post" action="{{ url_for('assessment.technical_start', skill_id=s.skill_id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-brand w-100">
+                  {{ 'Retake Only This Skill' if prev else 'Take Only This Skill' }} (5 MCQs)
+                </button>
+              </form>
+            {% else %}
+              {% if llm_configured %}
+                <button type="button" class="btn btn-sm btn-outline-brand w-100 js-gen-q" data-skill-id="{{ s.skill_id }}" data-skill-name="{{ s.name }}">
+                  <i class="bi bi-magic me-1"></i>Generate via LLM API
+                </button>
+              {% else %}
+                <span class="badge badge-soft-warning rounded-pill py-2 w-100">Custom Skill · No Bank Yet</span>
+              {% endif %}
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="text-center py-4">
+      <p class="small text-muted mb-3">No skills selected yet. Upload your resume or add skills manually.</p>
+      <a href="{{ url_for('skills.select') }}" class="btn btn-brand btn-sm">Add Technical Skills</a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- History -->
+<div class="card-clean p-4">
+  <h3 class="h6 fw-bold mb-3">Technical Assessment History</h3>
+  {% if history %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle small mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Assessment</th>
+            <th>Status</th>
+            <th>Score</th>
+            <th>Date</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in history %}
+            <tr>
+              <td class="fw-semibold">{{ h.skill_name }}</td>
+              <td><span class="badge rounded-pill {{ 'badge-soft-success' if h.status == 'completed' else 'badge-soft-warning' }}">{{ h.status|replace('_', ' ')|title }}</span></td>
+              <td>{% if h.score_percentage is not none %}{{ h.score_percentage|round(1) }}% ({{ h.correct_answers }}/{{ h.total_questions }}){% else %}—{% endif %}</td>
+              <td class="text-muted">{{ h.started_at.strftime('%Y-%m-%d %H:%M') }}</td>
+              <td class="text-end">
+                {% if h.status == 'completed' %}
+                  <a href="{{ url_for('assessment.results_detail', assessment_id=h.id) }}" class="btn btn-sm btn-outline-brand">View Report</a>
+                {% else %}
+                  <a href="{{ url_for('assessment.technical_take', assessment_id=h.id) }}" class="btn btn-sm btn-brand">Resume</a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="small text-muted mb-0">No technical assessments attempted yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.querySelectorAll('.js-gen-q').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const skillId = btn.dataset.skillId;
+    btn.disabled = true;
+    btn.textContent = 'Generating...';
+    try {
+      const resp = await fetch(`/api/skills/generate-questions/${skillId}`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      });
+      const data = await resp.json();
+      alert(data.message || 'Done');
+      if (data.ok) window.location.reload();
+      else {
+        btn.disabled = false;
+        btn.textContent = 'Retry LLM Generation';
+      }
+    } catch {
+      alert('Failed to call question generator API.');
+      btn.disabled = false;
+      btn.textContent = 'Generate via LLM API';
+    }
+  });
+});
+</script>
+{% endblock %}

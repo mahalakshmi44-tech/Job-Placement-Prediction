@@ -1,0 +1,139 @@
+{% set public_layout = true %}
+{% extends "base.html" %}
+{% block title %}PlaceAI — AI-Based Job Placement Prediction System{% endblock %}
+
+{% block public_content %}
+<section class="hero-section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="hero-badge">
+          <i class="bi bi-stars"></i> Supervised ML · Logistic Regression
+        </span>
+        <h1 class="hero-title mb-3">
+          Know Your Placement Readiness Before the Interview
+        </h1>
+        <p class="lead text-secondary mb-4">
+          Upload your PDF resume, validate your technical skills, complete dynamic skill, aptitude,
+          and communication assessments, and receive an honest, data-driven placement probability estimate
+          with a personalized improvement plan.
+        </p>
+        <div class="d-flex flex-wrap gap-2 gap-sm-3 hero-cta-group">
+          <a href="{{ url_for('auth.register') }}" class="btn btn-brand btn-lg px-4">
+            <i class="bi bi-rocket-takeoff me-2"></i>Get Started Free
+          </a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-outline-brand btn-lg px-4">
+            Candidate Login
+          </a>
+        </div>
+        <div class="d-flex flex-wrap gap-4 mt-4 pt-2 text-muted small">
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i>80+ Technical MCQs</span>
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i>40 Aptitude MCQs</span>
+          <span><i class="bi bi-check-circle-fill text-success me-1"></i>40 Communication MCQs</span>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="card-clean p-4 shadow-sm">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <div class="small text-muted fw-semibold">Sample Candidate Readiness View</div>
+              <div class="fw-bold">Integrated Assessment Snapshot</div>
+            </div>
+            <span class="badge badge-soft-warning rounded-pill px-3 py-2">Estimate Only</span>
+          </div>
+          <div class="row g-3 text-center mb-3">
+            <div class="col-4">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fw-bold fs-4 text-primary">80%</div>
+                <div class="small text-muted">Java</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fw-bold fs-4 text-indigo" style="color:#4f46e5;">70%</div>
+                <div class="small text-muted">React</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-3 rounded-3 bg-light">
+                <div class="fw-bold fs-4 text-success">90%</div>
+                <div class="small text-muted">SQL</div>
+              </div>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between small text-muted mb-1">
+            <span>Aptitude Assessment</span><span class="fw-semibold text-dark">75%</span>
+          </div>
+          <div class="progress mb-3" style="height:8px;"><div class="progress-bar bg-primary" style="width:75%"></div></div>
+          <div class="d-flex justify-content-between small text-muted mb-1">
+            <span>Written Communication</span><span class="fw-semibold text-dark">70%</span>
+          </div>
+          <div class="progress mb-3" style="height:8px;"><div class="progress-bar bg-success" style="width:70%"></div></div>
+          <div class="demo-banner mb-0">
+            <i class="bi bi-info-circle-fill me-1"></i>
+            Preview illustration only. Real scores are calculated live from your submitted assessments.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5" id="workflow">
+  <div class="container">
+    <div class="text-center mb-5">
+      <h2 class="fw-bold">Complete End-to-End Candidate Workflow</h2>
+      <p class="text-secondary mb-0">Every stage connects seamlessly to build your personalized placement readiness report.</p>
+    </div>
+    <div class="row g-3">
+      {% set steps = [
+        ("1", "Register & Login", "Create your private candidate account with secure password hashing."),
+        ("2", "Upload PDF Resume", "PyMuPDF extracts text safely and detects scanned or empty PDFs honestly."),
+        ("3", "Review & Add Skills", "Confirm extracted skills and dynamically add any technical skill you know."),
+        ("4", "Technical Tests", "Answer skill-specific MCQs with backend scoring and explanations."),
+        ("5", "Aptitude & Comm", "Complete logical, numerical, verbal, grammar, vocabulary, and reading tests."),
+        ("6", "Academic Profile", "Add self-reported CGPA/percentage, internships, and projects."),
+        ("7", "ML Prediction", "Logistic Regression estimates placement probability with full metrics."),
+        ("8", "Improvement Plan", "Receive targeted study tips based strictly on your actual scores.")
+      ] %}
+      {% for num, title, desc in steps %}
+      <div class="col-md-6 col-lg-3">
+        <div class="workflow-step">
+          <div class="workflow-num">{{ num }}</div>
+          <h3 class="h6 fw-bold mb-1">{{ title }}</h3>
+          <p class="small text-secondary mb-0">{{ desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="py-5 bg-white border-top border-bottom" id="features">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="p-3">
+          <div class="stat-icon badge-soft-brand mb-3"><i class="bi bi-file-earmark-pdf"></i></div>
+          <h3 class="h5 fw-bold">Smart Resume Parsing</h3>
+          <p class="text-secondary small mb-0">Extracts programming, frontend, backend, database, tools, and ML skills using regex boundaries and aliases. Never fabricates results on scanned PDFs.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-3">
+          <div class="stat-icon badge-soft-success mb-3"><i class="bi bi-layers"></i></div>
+          <h3 class="h5 fw-bold">Dynamic Skill Assessment</h3>
+          <p class="text-secondary small mb-0">Seeded database bank for Java, Python, JavaScript, HTML, CSS, React, SQL, and Node.js — plus optional LLM generation via environment API key for unknown skills.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="p-3">
+          <div class="stat-icon badge-soft-info mb-3"><i class="bi bi-shield-lock"></i></div>
+          <h3 class="h5 fw-bold">Transparent &amp; Private ML</h3>
+          <p class="text-secondary small mb-0">Uses Logistic Regression with StandardScaler and strict leakage prevention. Clearly discloses synthetic demo data status and keeps candidate data isolated.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
